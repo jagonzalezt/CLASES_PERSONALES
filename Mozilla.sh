@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Ajusta estas variables según tu entorno
+TARGET_USER="${SUDO_USER:-$USER}"
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+ARCHIVE_PATH="/usr/local/share/firefox-deploy/mozilla-config.tar.gz"
+BACKUP_DIR="/var/backups/firefox-profiles"
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  echo "Ejecuta este script con sudo." >&2
+  exit 1
+fi
+
+if [[ ! -f "$ARCHIVE_PATH" ]]; then
+  echo "No se encontró el archivo: $ARCHIVE_PATH" >&2
+  exit 1
+fi
+
+# 1. Cerrar Firefox si está abierto para no corromper el perfil
+pkill -u "$TARGET_USER" -f "firefox" 2>/dev/null || true
+sleep 1
+
+# 2. Actualizar Firefox desde repositorios (o añade aquí tu instalación/binario)
+apt-get update
+apt-get install -y --only-upgrade firefox
+
+# 3. Respaldar y reemplazar .mozilla en el usuario local
+mkdir -p "$BACKUP_DIR"
+if [[ -d "$TARGET_HOME/.mozilla" ]]; then
+  tar -czf "$BACKUP_DIR/mozilla-${TARGET_USER}-$(date +%F_%H%M%S).tar.gz" -C "$TARGET_HOME" .mozilla
+  rm -rf "$TARGET_HOME/.mozilla"
+fi
+tar -xzf "$ARCHIVE_PATH" -C "$TARGET_HOME"
+chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.mozilla"
+
+# 4. Reemplazar y descomprimir .mozilla en /etc/skel para usuarios nuevos
+rm -rf /etc/skel/.mozilla
+tar -xzf "$ARCHIVE_PATH" -C /etc/skel
+chown -R root:root /etc/skel/.mozilla
+chmod -R u+rwX,go+rX /etc/skel/.mozilla
+
+echo "Listo: Firefox actualizado y .mozilla desplegado en $TARGET_HOME y /etc/skel."
