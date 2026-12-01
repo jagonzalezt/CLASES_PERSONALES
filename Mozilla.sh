@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Ajusta estas variables según tu entorno
-TARGET_USER="${SUDO_USER:-$USER}"
-TARGET_HOME="$(getent passwd "$firefox" | cut -d: -f6)"
-ARCHIVE_PATH="/usr/local/share/firefox-deploy/mozilla-config.tar.gz"
+# Busca mozilla.tar.gz en la misma carpeta donde está este script
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ARCHIVE_PATH="$SCRIPT_DIR/mozilla.tar.gz"
 BACKUP_DIR="/var/backups/firefox-profiles"
 
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -13,15 +12,18 @@ if [[ "$(id -u)" -ne 0 ]]; then
 fi
 
 if [[ ! -f "$ARCHIVE_PATH" ]]; then
-  echo "No se encontró el archivo: $ARCHIVE_PATH" >&2
+  echo "No se encontró mozilla.tar.gz en la carpeta del script: $SCRIPT_DIR" >&2
   exit 1
 fi
+
+TARGET_USER="${SUDO_USER:-$USER}"
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 
 # 1. Cerrar Firefox si está abierto para no corromper el perfil
 pkill -u "$TARGET_USER" -f "firefox" 2>/dev/null || true
 sleep 1
 
-# 2. Actualizar Firefox desde repositorios (o añade aquí tu instalación/binario)
+# 2. Actualizar Firefox desde repositorios
 apt-get update
 apt-get install -y --only-upgrade firefox
 
@@ -40,4 +42,5 @@ tar -xzf "$ARCHIVE_PATH" -C /etc/skel
 chown -R root:root /etc/skel/.mozilla
 chmod -R u+rwX,go+rX /etc/skel/.mozilla
 
-echo "Listo: Firefox actualizado y .mozilla desplegado en $TARGET_HOME y /etc/skel."
+echo "Listo: Firefox actualizado y $ARCHIVE_PATH desplegado en $TARGET_HOME y /etc/skel."
+
