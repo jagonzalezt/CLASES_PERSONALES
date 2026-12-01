@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Ajusta estas variables según tu entorno
 TARGET_USER="${SUDO_USER:-$USER}"
-TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+TARGET_HOME="$(getent passwd "$firefox" | cut -d: -f6)"
 ARCHIVE_PATH="/usr/local/share/firefox-deploy/mozilla-config.tar.gz"
 BACKUP_DIR="/var/backups/firefox-profiles"
 
